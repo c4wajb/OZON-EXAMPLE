@@ -67,8 +67,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      kafka:
-        condition: service_healthy
+      kafka-topics:
+        condition: service_completed_successfully
     environment:
       ConnectionStrings__Postgres: Host=postgres;Database=inventory;Username=warehouse;Password=warehouse
       ConnectionStrings__Redis: redis:6379
@@ -84,8 +84,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      kafka:
-        condition: service_healthy
+      kafka-topics:
+        condition: service_completed_successfully
       inventory:
         # grpc client retries Unavailable, no health gate needed
         condition: service_started

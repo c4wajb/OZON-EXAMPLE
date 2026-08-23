@@ -9,6 +9,8 @@ namespace Warehouse.Shared.Messaging;
 // At-least-once: commit happens after the handler, failures go to {topic}.dlq.
 public abstract class KafkaConsumer : BackgroundService
 {
+    private static readonly TimeSpan RecoverableErrorDelay = TimeSpan.FromSeconds(2);
+
     private readonly KafkaOptions _options;
     private readonly IEventPublisher _publisher;
     private readonly ILogger _logger;
@@ -43,7 +45,20 @@ public abstract class KafkaConsumer : BackgroundService
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                var result = consumer.Consume(stoppingToken);
+                ConsumeResult<string, string>? result;
+
+                try
+                {
+                    result = consumer.Consume(stoppingToken);
+                }
+                catch (ConsumeException exception) when (!exception.Error.IsFatal)
+                {
+                    // e.g. the topic is not created yet - back off and keep polling
+                    _logger.LogWarning("Consume from {Topic} failed: {Reason}", Topic, exception.Error.Reason);
+                    await Task.Delay(RecoverableErrorDelay, stoppingToken);
+                    continue;
+                }
+
                 if (result?.Message is null)
                 {
                     continue;
