@@ -61,7 +61,7 @@ services:
   inventory:
     build:
       context: .
-      dockerfile: src/Warehouse.Inventory/Dockerfile
+      dockerfile: src/Inventory.API/Dockerfile
     depends_on:
       postgres:
         condition: service_healthy
@@ -80,7 +80,7 @@ services:
   orders:
     build:
       context: .
-      dockerfile: src/Warehouse.Orders/Dockerfile
+      dockerfile: src/Orders.API/Dockerfile
     depends_on:
       postgres:
         condition: service_healthy
