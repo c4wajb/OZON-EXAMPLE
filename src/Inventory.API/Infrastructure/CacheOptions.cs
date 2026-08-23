@@ -1,4 +1,4 @@
-namespace Warehouse.Inventory.Infrastructure;
+namespace Warehouse.Inventory.API.Infrastructure;
 
 public sealed class CacheOptions
 {

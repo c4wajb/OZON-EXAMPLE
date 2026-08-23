@@ -9,11 +9,18 @@
 
 ```
 src/
-  Inventory.API/              gRPC-сервис остатков: Api/ Application/ Domain/ Infrastructure/ Messaging/
-  Orders.API/                 REST API заказов: Api/ Application/ Domain/ Infrastructure/
-  Warehouse.Contracts/        .proto и integration events
-  EventBus/                   абстракции шины: IEventPublisher, заголовки, формат payload
-  EventBusKafka/              реализация на Confluent.Kafka: продюсер, базовый консьюмер
+  Inventory.API/              один проект с папками, как Basket.API
+      Grpc/  Proto/  Model/  Services/  Infrastructure/  IntegrationEvents/  Extensions/
+  Orders.API/                 хост, как Ordering.API
+      Apis/  Extensions/  Infrastructure/Services/
+      Application/  Commands/ Queries/ Behaviors/ Validations/ Models/
+                    DomainEventHandlers/ IntegrationEvents/
+  Orders.Domain/              как Ordering.Domain
+      AggregatesModel/OrderAggregate/  Events/  Exceptions/  SeedWork/
+  Orders.Infrastructure/      как Ordering.Infrastructure
+      OrdersContext  EntityConfigurations/  Repositories/  Migrations/
+  EventBus/                   абстракции шины
+  EventBusKafka/              транспорт на Confluent.Kafka
   IntegrationEventLogEF/      transactional outbox поверх EF Core
   Warehouse.ServiceDefaults/  OpenTelemetry, миграции на старте
 tests/
@@ -21,12 +28,31 @@ tests/
   Orders.UnitTests/
 ```
 
-Сервис от брокера отделён: код работает с `IEventPublisher` из `EventBus`, а `Confluent.Kafka`
+На сборки разбит только Orders — как в eShop, где отдельные `Ordering.Domain` и
+`Ordering.Infrastructure` есть исключительно у самого DDD-нагруженного сервиса, а `Catalog.API`
+и `Basket.API` живут одним проектом с папками.
+
+Общего проекта контрактов нет: `.proto` лежит в `Inventory.API/Proto`, а `Orders.API` подключает
+его файлом с `GrpcServices="Client"`. Интеграционные события у каждого сервиса свои — сервисы
+деплоятся независимо и не должны пересобираться из-за чужой правки.
+
+Сервис от брокера отделён: код работает с `IEventPublisher` из `EventBus`, `Confluent.Kafka`
 приезжает только через `EventBusKafka`. `Inventory.API` не ссылается на `IntegrationEventLogEF`
 вообще — он события только читает.
 
-Слои внутри сервиса лежат папками, а не отдельными сборками: в eShop так сделаны `Catalog.API`
-и `Basket.API`, на сборки разбит только `Ordering` как самый DDD-нагруженный.
+### Как проходит команда
+
+```
+HTTP -> ISender -> LoggingBehavior -> ValidatorBehavior -> TransactionBehavior -> Handler
+                                                                  |
+                             SaveEntitiesAsync -> domain event -> DomainEventHandler
+                                                                  |
+                                                       integration_event_log -> Kafka
+```
+
+Хендлер работает только с аггрегатом и репозиторием. Заказ поднимает доменное событие,
+его обработчик кладёт интеграционное событие в журнал, `TransactionBehavior` коммитит всё одной
+транзакцией. Чтения идут мимо аггрегата через `IOrderQueries`.
 
 ## Как это работает
 
@@ -102,4 +128,4 @@ curl -X POST http://localhost:8090/orders/{id}/cancel
 dotnet test
 ```
 
-Инварианты домена и сценарии `OrderService`, включая откат резерва, если заказ не удалось записать.
+Инварианты аггрегата `Order` и доменные события, хендлеры команд (включая откат резерва, если заказ не удалось записать), инварианты остатка и резерва.

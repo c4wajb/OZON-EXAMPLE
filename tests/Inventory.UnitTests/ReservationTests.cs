@@ -1,4 +1,4 @@
-using Warehouse.Inventory.Domain;
+using Warehouse.Inventory.API.Model;
 
 namespace Warehouse.Inventory.UnitTests;
 

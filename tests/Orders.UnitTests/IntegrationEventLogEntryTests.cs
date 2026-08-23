@@ -1,9 +1,8 @@
 using System.Text.Json;
-using Warehouse.Contracts.Events;
-using Warehouse.Contracts;
 using Warehouse.EventBus.Events;
 using Warehouse.IntegrationEventLog;
-using Warehouse.ServiceDefaults;
+using Warehouse.Orders.API.Application.IntegrationEvents;
+using Warehouse.Orders.API.Application.IntegrationEvents.Events;
 
 namespace Warehouse.Orders.UnitTests;
 
@@ -13,41 +12,47 @@ public class IntegrationEventLogEntryTests
     private static readonly TimeProvider Clock = new FixedClock(Now);
 
     [Fact]
-    public void Create_names_the_message_after_the_event_type()
+    public void Entry_is_named_after_the_event_type()
     {
-        var message = IntegrationEventLogEntry.Create(Topics.OrderEvents, "key", NewEvent(), Clock);
+        var entry = IntegrationEventLogEntry.Create(OrdersIntegrationEventService.Topic, "key", NewEvent(), Clock);
 
-        Assert.Equal(nameof(OrderPlaced), message.Type);
-        Assert.Equal(Topics.OrderEvents, message.Topic);
-        Assert.Equal(Now, message.OccurredAt);
-        Assert.Null(message.PublishedAt);
+        Assert.Equal(nameof(OrderPlacedIntegrationEvent), entry.Type);
+        Assert.Equal(OrdersIntegrationEventService.Topic, entry.Topic);
+        Assert.Equal(Now, entry.OccurredAt);
+        Assert.Null(entry.PublishedAt);
     }
 
     [Fact]
-    public void Create_round_trips_the_payload()
+    public void Payload_round_trips()
     {
         var @event = NewEvent();
 
-        var message = IntegrationEventLogEntry.Create(Topics.OrderEvents, @event.OrderId.ToString(), @event, Clock);
-        var restored = JsonSerializer.Deserialize<OrderPlaced>(message.Payload, EventJson.Options);
+        var entry = IntegrationEventLogEntry.Create(
+            OrdersIntegrationEventService.Topic,
+            @event.OrderId.ToString(),
+            @event,
+            Clock);
+
+        var restored = JsonSerializer.Deserialize<OrderPlacedIntegrationEvent>(entry.Payload, EventJson.Options);
 
         Assert.Equal(@event, restored);
     }
 
     [Fact]
     public void Create_rejects_a_blank_partition_key()
-        => Assert.Throws<ArgumentException>(() => IntegrationEventLogEntry.Create(Topics.OrderEvents, " ", NewEvent(), Clock));
+        => Assert.Throws<ArgumentException>(
+            () => IntegrationEventLogEntry.Create(OrdersIntegrationEventService.Topic, " ", NewEvent(), Clock));
 
     [Fact]
     public void MarkPublished_records_the_dispatch_time()
     {
-        var message = IntegrationEventLogEntry.Create(Topics.OrderEvents, "key", NewEvent(), Clock);
+        var entry = IntegrationEventLogEntry.Create(OrdersIntegrationEventService.Topic, "key", NewEvent(), Clock);
 
-        message.MarkPublished(Now.AddSeconds(1));
+        entry.MarkPublished(Now.AddSeconds(1));
 
-        Assert.Equal(Now.AddSeconds(1), message.PublishedAt);
+        Assert.Equal(Now.AddSeconds(1), entry.PublishedAt);
     }
 
-    private static OrderPlaced NewEvent()
+    private static OrderPlacedIntegrationEvent NewEvent()
         => new(Guid.CreateVersion7(), "dc-msk-fresh-1", "MILK-1L", 2, Now);
 }

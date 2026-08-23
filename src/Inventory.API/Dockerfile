@@ -4,7 +4,6 @@ WORKDIR /src
 COPY Directory.Build.props Directory.Packages.props NuGet.Config ./
 COPY src/EventBus/EventBus.csproj src/EventBus/
 COPY src/EventBusKafka/EventBusKafka.csproj src/EventBusKafka/
-COPY src/Warehouse.Contracts/Warehouse.Contracts.csproj src/Warehouse.Contracts/
 COPY src/Warehouse.ServiceDefaults/Warehouse.ServiceDefaults.csproj src/Warehouse.ServiceDefaults/
 COPY src/Inventory.API/Inventory.API.csproj src/Inventory.API/
 RUN dotnet restore src/Inventory.API/Inventory.API.csproj

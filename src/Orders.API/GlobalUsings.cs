@@ -1,0 +1,9 @@
+global using FluentValidation;
+global using MediatR;
+global using Microsoft.EntityFrameworkCore;
+global using Warehouse.IntegrationEventLog;
+global using Warehouse.Orders.API.Application.IntegrationEvents;
+global using Warehouse.Orders.API.Application.Models;
+global using Warehouse.Orders.Domain.AggregatesModel.OrderAggregate;
+global using Warehouse.Orders.Domain.SeedWork;
+global using Warehouse.Orders.Infrastructure;
